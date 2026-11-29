@@ -1,0 +1,46 @@
+# Copyright (c) 2026 Carlo Caione <ccaione@baylibre.com>
+# SPDX-License-Identifier: Apache-2.0
+
+config LORA_SX126X_ZC
+	bool "ZephCore SX126x driver"
+	default y
+	depends on LORA_MODULE_BACKEND_NATIVE
+	depends on !LORA_SX126X_NATIVE
+	depends on DT_HAS_SEMTECH_SX1262_ENABLED || DT_HAS_SEMTECH_SX1261_ENABLED \
+		|| DT_HAS_ST_STM32WL_SUBGHZ_RADIO_ENABLED || DT_HAS_SEMTECH_SX1268_ENABLED \
+		|| DT_HAS_SEMTECH_LLCC68_ENABLED
+	select SPI
+	select GPIO
+	select LORA_NATIVE_RADIO
+	select LORA_HAS_RSSI
+	help
+	  ZephCore's SX126x, LLCC68 and STM32WL sub-GHz radio driver on
+	  Zephyr's native LoRa operation layer, with LBT, adaptive CAD and the
+	  extension API in zephyr/drivers/lora/sx126x_zc_ext.h. Binds the same
+	  compatibles as LORA_SX126X_NATIVE, which must be disabled.
+
+config LORA_SX126X_ZC_SLEEP
+	bool "Sleep mode power management"
+	default y
+	depends on LORA_SX126X_ZC
+	help
+	  Place the SX126x radio into sleep mode when idle to reduce
+	  power consumption (~600 nA vs ~1.6 mA in standby). Disable
+	  to keep the radio in standby for faster response times.
+
+config LORA_SX126X_ZC_STM32WL
+	bool
+	default y
+	depends on LORA_SX126X_ZC
+	depends on DT_HAS_ST_STM32WL_SUBGHZ_RADIO_ENABLED
+	help
+	  STM32WL Sub-GHz radio support for the sx126x_zc driver.
+
+config LORA_SX126X_ZC_STANDALONE
+	bool
+	default y
+	depends on LORA_SX126X_ZC
+	depends on DT_HAS_SEMTECH_SX1262_ENABLED || DT_HAS_SEMTECH_SX1261_ENABLED \
+		|| DT_HAS_SEMTECH_SX1268_ENABLED || DT_HAS_SEMTECH_LLCC68_ENABLED
+	help
+	  Standalone SX126x support for the sx126x_zc driver.

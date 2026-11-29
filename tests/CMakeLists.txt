@@ -4,12 +4,19 @@ project(zephcore_host_tests LANGUAGES C CXX)
 option(ZEPHCORE_TEST_SANITIZERS "Enable host address/undefined behavior sanitizers" OFF)
 set(PRODUCTION "${CMAKE_CURRENT_LIST_DIR}/../zephcore")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(SX126X_PATCH "${PRODUCTION}/patches/zephyr/0003-lora-sx126x-native.patch")
+set(SX126X_SOURCE "${PRODUCTION}/patches/zephyr-new/drivers/lora/sx126x_zc/sx126x_zc.c")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-  "${SX126X_PATCH}" "${CMAKE_CURRENT_LIST_DIR}/support/extract_sx126x_helpers.py")
+  "${SX126X_SOURCE}" "${CMAKE_CURRENT_LIST_DIR}/support/extract_sx126x_helpers.py")
 execute_process(COMMAND "${Python3_EXECUTABLE}"
   "${CMAKE_CURRENT_LIST_DIR}/support/extract_sx126x_helpers.py"
-  "${SX126X_PATCH}" "${CMAKE_CURRENT_BINARY_DIR}/sx126x_helpers.inc"
+  "${SX126X_SOURCE}" "${CMAKE_CURRENT_BINARY_DIR}/sx126x_helpers.inc"
+  COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${Python3_EXECUTABLE}"
+  "${CMAKE_CURRENT_LIST_DIR}/support/extract_sx126x_helpers.py"
+  "${SX126X_SOURCE}" "${CMAKE_CURRENT_BINARY_DIR}/sx126x_zc_logic.inc"
+  sx126x_zc_dc_steps sx126x_zc_cad_rx_resolve sx126x_zc_cad_rx_note
+  sx126x_zc_reset_rx_busy_signals sx126x_zc_irq_get sx126x_zc_rx_suspend
+  sx126x_zc_lora_recv_async sx126x_zc_lora_recv_duty_cycle_async
   COMMAND_ERROR_IS_FATAL ANY)
 add_executable(zephcore_unit
   unit/main.cpp
@@ -26,6 +33,7 @@ add_executable(zephcore_unit
   unit/helper_tests.cpp
   unit/radio_tests.cpp
   unit/sx126x_heltec_tests.cpp
+  unit/sx126x_zc_logic_tests.cpp
   unit/lora_timing_tests.cpp
   unit/prefs_codec_tests.cpp
   unit/prefs_json_tests.cpp

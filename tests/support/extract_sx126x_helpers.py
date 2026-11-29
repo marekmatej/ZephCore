@@ -1,18 +1,18 @@
-"""Compile the actual added driver helpers without a Zephyr/kernel substitute."""
+"""Compile the actual driver helpers without a Zephyr/kernel substitute."""
 import re
 import sys
 from pathlib import Path
 
 
-def extract(patch):
-    section = patch.split("diff --git a/drivers/lora/native/sx126x/sx126x.c ", 1)[1]
-    section = section.split("\ndiff --git ", 1)[0]
-    source = "\n".join(line[1:] for line in section.splitlines()
-                       if line.startswith(("+", " ")) and not line.startswith("+++"))
+HELTEC = ("sx126x_zc_retention_debug_check", "sx126x_zc_apply_heltec_rx_patch",
+           "sx126x_zc_install_retention_list")
+
+
+def extract(source, names=HELTEC):
     functions = []
-    for name in ("sx126x_retention_debug_check", "sx126x_apply_heltec_rx_patch",
-                 "sx126x_install_retention_list"):
-        start = re.search(r"^static (?:void|int) " + name + r"\(", source, re.M)
+    for name in names:
+        start = re.search(r"^static (?:inline )?(?:void|int|bool|uint32_t) " + name + r"\(",
+                          source, re.M)
         if start is None:
             raise ValueError("Driver helper missing: " + name)
         opening = source.index("{", start.start())
@@ -28,4 +28,6 @@ def extract(patch):
 
 
 if __name__ == "__main__":
-    Path(sys.argv[2]).write_text(extract(Path(sys.argv[1]).read_text()), encoding="utf-8")
+    names = tuple(sys.argv[3:]) or HELTEC
+    Path(sys.argv[2]).write_text(extract(Path(sys.argv[1]).read_text(), names),
+                                 encoding="utf-8")
