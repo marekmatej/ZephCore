@@ -1,6 +1,7 @@
 # ADR 0012 — Zephyr pinned to a fork commit while a SoC port is not upstream
 
-Status: accepted (recorded 2026-11-22)
+Status: superseded (2026-11-29). The ESP32-S31 port landed in upstream Zephyr (a2de0665528..ea83111ad42);
+`west.yml` is back on `zephyrproject-rtos` main per ADR 0005.
 
 ## Context
 

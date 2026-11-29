@@ -120,9 +120,9 @@ struct lr11xx_data {
 	void *cad_user_data;
 	struct k_sem cad_sem;
 	int cad_result;
-	/* No cad_active flag (the SX126x needs one; this driver does not): the DIO1
-	 * handler and every CAD entry point hold spi_mutex, so they cannot
-	 * interleave, and lr11xx_do_cad() clears any TIMEOUT latched before it. */
+	/* No cad_active flag: the DIO1 handler and every CAD entry point hold
+	 * spi_mutex, so they cannot interleave, and lr11xx_do_cad() clears any
+	 * TIMEOUT latched before it. */
 	/* Adaptive-CAD: signed offset applied to the per-SF base detPeak on
 	 * every LBT CAD; cad_probe_peak overrides for one calibration probe. */
 	int8_t cad_peak_offset;
@@ -174,7 +174,7 @@ struct lr11xx_data {
 /* Reset all software state that says "we are currently receiving": the
  * preamble-grace timestamp and the payload-phase deadline.  Paired write so
  * the two never drift out of sync — same shape as the SX126x driver's
- * sx126x_reset_rx_busy_signals().  Called from every RX (re)start site and
+ * sx126x_zc_reset_rx_busy_signals().  Called from every RX (re)start site and
  * before TX / CAD entry. */
 /* cad_rx_state values -- see the field comment in the data struct. */
 #define LR11XX_CAD_RX_IDLE   0
@@ -1730,9 +1730,8 @@ void lr11xx_recalibrate(const struct device *dev)
 		return;
 	}
 
-	/* Bounded, for the same reason sx126x_reset_agc() bounds its own: a long
-	 * TX or RX holds this mutex for the full airtime, and K_FOREVER would
-	 * stall the dispatcher thread for all of it. */
+	/* Bounded: a long TX or RX holds this mutex for the full airtime, and
+	 * K_FOREVER would stall the dispatcher thread for all of it. */
 	if (k_mutex_lock(&data->spi_mutex, K_MSEC(50)) != 0) {
 		LOG_DBG("recalibrate: mutex busy, deferring");
 		return;

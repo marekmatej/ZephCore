@@ -1,0 +1,121 @@
+Subject: [PATCH] lora: sx126x binding: lna-bypass-gpios
+
+Adds the lna-bypass-gpios property to the SX126x base binding.  The driver
+that acts on it is ZephCore's sx126x_zc (patches/zephyr-new/drivers/lora/
+sx126x_zc/, docs/adr/0013-sx126x-local-driver-on-lora-radio.md), which binds
+the same compatibles; upstream's drivers/lora/native/sx126x is disabled.
+Sole owner of dts/bindings/lora/semtech,sx126x-base.yaml.
+
+Until 2026-11-29 this patch also carried ZephCore's changes to upstream's
+sx126x driver.  Upstream then moved that driver onto the shared operation
+layer drivers/lora/native/common/lora_radio.c; ZephCore's driver now lives in
+patches/zephyr-new on that layer, and its history is in the ADR.
+
+== FEM receive-path select (lna-bypass-gpios) ==
+
+Adds a devicetree property, lna-bypass-gpios, and the driver plumbing behind
+sx126x_set_fem_rx_enable() -- the radio.fem.rxgain CLI knob.  This replaces the
+first implementation of that knob, which acted on the wrong pin and shipped in
+1.17.2.
+
+Three of our boards carry a KCT8103L (t096, wireless_tracker_v2,
+wifi_lora32_v43), and MeshCore's LoRaFEMControl.cpp for each of them is the
+reference for what its two MCU lines mean:
+
+  CSD  chip enable.  HIGH whenever the radio is up; LOW only in sleep --
+       MeshCore's setSleepModeEnable() drives exactly this pin and nothing
+       else.
+  CTX  receive-path select.  LOW routes RX through the LNA, HIGH bypasses it
+       (variants/heltec_v4/LoRaFEMControl.cpp spells both branches out in
+       comments).  Held HIGH during TX, where the receive branch is inert.
+  CPS  TX/RX path select -- not an MCU GPIO on any KCT8103L board.  It is the
+       SX1262 DIO2 net, which is why every one of MeshCore's KCT8103L targets
+       sets SX126X_DIO2_AS_RF_SWITCH=true and defines no CPS pin at all
+       (t096 CSD=12/CTX=41, tracker_v2 CSD=4/CTX=5, heltec_v4 CSD=2/CTX=5),
+       and why we set dio2-tx-enable on all three.
+
+Beware the naming inversion between the two Heltec front ends: on the GC1109
+(V4.2) it is *CTX* that hangs off DIO2 and *CPS* that is an MCU pin (GPIO46,
+"HIGH=full PA, LOW=bypass", don't-care in RX), which is why heltec_wifi_lora32_v4
+keeps GPIO46 on tx-enable-gpios and has no LNA knob.  On the KCT8103L the two
+names swap roles.  Where GPIO46 still appears as "PA_CPS" in a Heltec pin map
+for a KCT8103L board, it is a carry-over from that V4.2 map, not a FEM control:
+MeshCore's tracker_v2 target does not define or drive it.
+
+Because DIO2/CPS does the path switching in hardware, CTX enables nothing.  Its
+only software-visible job is LNA-or-bypass.  Binding it as tx-enable-gpios
+produced the right waveform by coincidence -- tx_enable is driven (enable &&
+tx), which matches "HIGH in TX, LOW in RX with the LNA" -- and that coincidence
+is what sent the first implementation of the knob to the other pin: with CTX
+apparently spoken for, "FEM RX gain off" became
+
+  sx126x_hal_set_antenna_enable(dev, enable && (tx || !data->fem_rx_off));
+
+i.e. CSD low during RX.  That is MeshCore's setSleepModeEnable(), not its
+LNA-off state.  A shut-down FEM has no through path: the loss is the LNA's gain
+plus the off-state isolation of the part, measured on a V4.3 at roughly 69 dB
+(-17 dBm to -86 dBm on a 4 m link) against the ~17 dB the bypass path costs.
+Reported by a user who could not raise their own repeater from more than 50 m
+away after turning the knob off.
+
+So the pin moves to a property named for what it is.  antenna_enable goes back
+to plain `enable` -- the RX/TX/sleep state machine owns it -- and the driver
+drives lna_bypass as (tx || fem_rx_off), deliberately independent of `enable`:
+while CSD is deasserted this line only decides which path the FEM will select
+when it comes back, and leaving it in the receive state across sleep is what
+lets an ESP32 GPIO sleep-hold keep the RX path intact.
+
+Support is per-board and automatic: sx126x_set_fem_rx_enable() reports false
+when lna_bypass.port is NULL, so the CLI answers "Error: unsupported" on every
+board whose FEM gain is not software-selectable.  That correctly includes
+wifi_lora32_v4 (GC1109, whose CPS is don't-care in RX -- MeshCore's
+LoRaFEMControl leaves lna_can_control false on that branch) and excludes, by
+construction, boards with a genuine TXEN on tx-enable-gpios (lilygo_tlora_c6,
+lilygo_timpulse_plus), where asserting a line during RX would key the PA into a
+receive window.
+
+Audited against MeshCore 2026-08-25.  It ships LoRaFEMControl for six variants;
+exactly four expose an LNA knob -- heltec_t096, heltec_tracker_v2, heltec_v4
+(KCT8103L branch only) and heltec_v4_r8, all KCT8103L, plus station_g3_esp32 on
+a different part (P_PRIMARY_LNA_EN).  heltec_tower_v2 uses a KCT8103L but keeps
+the same net as a plain TX/RX select and exposes nothing.  Our three
+lna-bypass-gpios boards map onto MeshCore's KCT8103L set exactly; we ship no
+board where we claim the knob and MeshCore does not, so there is nothing to
+scrub.  heltec_v4_r8, heltec_tower_v2 and station_g3 have no ZephCore board.
+
+The knob also applies immediately now, under data->lock -- the same lock
+sx126x_set_rf_path()'s callers hold, since this runs on the CLI thread and an
+unlocked state read of RX can be overtaken by send_async() taking the chip to
+TX.  It is a bare GPIO with no SPI and no chip state behind it, and a node
+parked in continuous RX may not make an RX/TX/sleep transition for minutes --
+long enough for the CLI to acknowledge a change the radio had not made.
+
+diff --git a/dts/bindings/lora/semtech,sx126x-base.yaml b/dts/bindings/lora/semtech,sx126x-base.yaml
+index 2d13d75..04390be 100644
+--- a/dts/bindings/lora/semtech,sx126x-base.yaml
++++ b/dts/bindings/lora/semtech,sx126x-base.yaml
+@@ -35,6 +35,24 @@ properties:
+       Antenna switch RX enable GPIO. If set, the driver tracks the
+       state of the radio and controls the RF switch.
+ 
++  lna-bypass-gpios:
++    type: phandle-array
++    description: |
++      Receive-path select of an external front-end module whose RX gain is
++      software-selectable, such as the KCT8103L CTX pin on Heltec boards.
++      LOW routes the receive path through the FEM's LNA, HIGH bypasses it.
++
++      This is NOT an RF switch control. It belongs only on a FEM where the
++      TX/RX path is selected by something else -- on the KCT8103L boards,
++      DIO2 into the FEM's CPS pin -- which is what leaves this line free to
++      mean "LNA or bypass". Never point it at a PA or TXEN enable: the
++      driver asserts it during receive whenever the LNA is switched off,
++      which on a real TXEN would key the amplifier into a receive window.
++
++      Held HIGH while transmitting; in receive it follows
++      sx126x_zc_set_fem_rx_enable() -- LOW for the LNA (the default), HIGH to
++      trade its gain for its supply current.
++
+   dio1-gpios:
+     type: phandle-array
+     description: |

@@ -957,7 +957,7 @@ config ZEPHCORE_LORA_RETENTION_DEBUG
 	  nothing in the log, which is precisely the failure this check makes
 	  visible.
 
-	  The check runs after RX_DONE and before sx126x_restart_rx() rewrites
+	  The check runs after RX_DONE and before the duty-cycle re-arm rewrites
 	  the gain, so it observes the value the packet was actually received
 	  with rather than the one we are about to reapply.
 

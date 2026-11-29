@@ -233,7 +233,7 @@ static void dump_chip_state(struct lr20xx_data *data, const char *label)
 /* Reset all software state that says "we are currently receiving": the
  * preamble-grace timestamp and the payload-phase deadline.  Paired write so the
  * two never drift out of sync — same shape as lr11xx_reset_rx_busy_signals()
- * and sx126x_reset_rx_busy_signals().  Called from every RX (re)start site and
+ * and sx126x_zc_reset_rx_busy_signals().  Called from every RX (re)start site and
  * before TX / CAD entry. */
 static inline void lr20xx_reset_rx_busy_signals(struct lr20xx_data *data)
 {

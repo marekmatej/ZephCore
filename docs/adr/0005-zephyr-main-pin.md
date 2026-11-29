@@ -32,11 +32,15 @@ undone:
   symbols moved to the `SOC_FAMILY_ESPRESSIF_*` prefix (`SPIRAM`, `SPIRAM_MODE_OCT`, `FLASH_MODE_DIO`,
   `USB_SERIAL_JTAG_ENABLED`, `SIMPLE_BOOT`); the deprecated aliases do not cover the ESP32-S31, so ZephCore
   uses the new names. Upstream `30ccc940f63` replaced patch `0017`.
+- **2026-11 bump (d71f540acf6)**: back on upstream main; the ESP32-S31 SoC and
+  `esp32s31_function_coreboard` are upstream, hal_espressif `fbedea5`. Upstream moved the native SX126x
+  operation handling into `drivers/lora/native/common/lora_radio.c`; ZephCore's SX126x driver moved onto that
+  layer as the local `sx126x_zc` driver and upstream's is disabled (ADR 0013). Patch `0003` now only adds
+  `lna-bypass-gpios` to the binding.
 
-Patch `0003` (SX126x) is rebased behaviour-preserving (step A: upstream's own duty-cycle machinery removed in
-favour of ours), then reduced (step B, 2026-09-19: upstream's DC command helpers, `duty_cycle` fields and
-`sx126x_duty_cycle_stop()` reused; each piece benched). Switching to upstream's `SX126X_STATE_RX_DUTY_CYCLE`
-state model was deliberately not done — see the patch preamble.
+Until that bump, patch `0003` carried ZephCore's SX126x changes against upstream's driver, rebased
+behaviour-preserving (step A, 2026-09-19: upstream's own duty-cycle machinery removed in favour of ours) and then
+reduced (step B: upstream's DC command helpers reused, each piece benched).
 
 ## Decision
 
