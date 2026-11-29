@@ -467,8 +467,8 @@ The transport expects raw NUS bytes with no length prefix. If the connection dro
 ```
 <err> gpio_native_linux: Failed to request line 8 on host chip
 <err> spi_native_linux: CS GPIO configure failed: -5
-<err> sx126x_hal: SPI bus not ready
-<err> sx126x: HAL init failed: -19
+<err> sx126x_zc_hal: SPI bus not ready
+<err> sx126x_zc: HAL init failed: -19
 ```
 
 On the Pi, `dtparam=spi=on` binds the spi0 controller to GPIO 7–11 in ALT0, so
@@ -494,7 +494,7 @@ operation fails (CAD `-ETIMEDOUT`, no RX, no TX-done).
 > ```bash
 > west build … -- … -DCONFIG_LORA_LOG_LEVEL_DBG=y
 > ```
-> A healthy boot shows `sx126x_irq_work_handler: IRQ status: …` lines on RX/CAD/TX.
+> A healthy boot shows `sx126x_zc_irq_get: IRQ status: …` lines on RX/TX and `sx126x_zc_run_cad: CAD done: …` on CAD.
 
 Things that previously broke this exact path (all fixed; listed so you recognize
 the symptoms if a regression appears):

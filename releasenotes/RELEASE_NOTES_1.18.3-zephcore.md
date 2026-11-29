@@ -126,11 +126,16 @@ wristband every few minutes, which showed up as dropped Bluetooth connections.
 The Espressif ESP32-S31-Function-CoreBoard-1 with an SX1262 module on its J2 header builds as a
 repeater (`esp32s31_function_coreboard/esp32s31/hpcore`, `--sysbuild`). The SoC has no BLE controller
 or Wi-Fi driver in Zephyr yet, so there is no companion build and no Wi-Fi OTA; the CLI is on UART0.
-No firmware is published for it. Zephyr now comes from a pinned fork commit carrying the S31 port
-(ADR 0012); patch `0017` (ESP32 Wi-Fi RX) is gone because upstream fixed it.
+No firmware is published for it. Zephyr is pinned to upstream main, which now carries the S31 port;
+patch `0017` (ESP32 Wi-Fi RX) is gone because upstream fixed it.
 
 ## Other changes
 
+- **SX126x radios run on Zephyr's new LoRa layer.** Zephyr moved the SX126x driver's receive and transmit
+  handling into a layer shared by its native radio drivers. ZephCore's own SX126x driver (listen-before-talk,
+  adaptive CAD, duty-cycled receive, the receive-busy gate) now sits on that layer as `sx126x_zc`, instead of
+  patching Zephyr's driver. Settings, CLI and over-the-air behaviour are unchanged; the receiver re-arms after
+  a packet has been handed over rather than just before. Built for every SX126x board, not yet tested on air.
 - **A node no longer falls silent after 25 days.** A node whose transmits had all gone out at the first try for
   24.9 days stopped transmitting for up to another 24.9 days, and stopped receiving too once its queue had
   filled. Only a reboot brought it back sooner. Repeaters on a quiet channel and companions that stay on for

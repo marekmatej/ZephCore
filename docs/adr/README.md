@@ -15,4 +15,5 @@ restructure; most describe decisions taken earlier. The system view is in [../DE
 | [0008](0008-storage-and-settings-backend.md) | Storage layout, power-loss writes, BLE bonds in NVS |
 | [0009](0009-wifi-companion-boards.md) | WiFi companion boards and contact counts |
 | [0011](0011-esp32-companion-ble-ota.md) | ESP32 companions update over BLE with MCUmgr (sysbuild builds; `ble_ota: false` opts a board out) |
-| [0012](0012-zephyr-fork-pin-for-pre-upstream-soc.md) | Zephyr pinned to a fork commit while a SoC port (ESP32-S31) is not upstream |
+| [0012](0012-zephyr-fork-pin-for-pre-upstream-soc.md) | Zephyr pinned to a fork commit while a SoC port (ESP32-S31) is not upstream. Superseded: S31 is upstream |
+| [0013](0013-sx126x-local-driver-on-lora-radio.md) | SX126x is a ZephCore-local driver (`sx126x_zc`) on upstream's unmodified `lora_radio` layer |

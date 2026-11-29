@@ -56,9 +56,9 @@ Carried patches, disposition:
 |---|---|---|
 | 0001, 0007 (registration only) | drop | module `cmake:` / `kconfig:` |
 | `patches/zephyr-new/` drivers, bindings, headers | move | module drivers; `zephyr_include_directories(include)` keeps the `<zephyr/drivers/lora/…>` include paths |
-| 0003 sx126x (owns `drivers/lora/native/sx126x/*` + `semtech,sx126x-base.yaml`) | module driver | add `LORA_MODULE_BACKEND_ZEPHCORE` to upstream's named `choice LORA_MODULE_BACKEND` (`drivers/lora/Kconfig`), replacing `CONFIG_LORA_MODULE_BACKEND_NATIVE=y` in `zephcore_common.conf`; `lna-bypass-gpios` moves to a module binding `zephcore,sx126x.yaml` (`include: semtech,sx126x-base.yaml`), the 10 boards using it add `compatible = "zephcore,sx1262", "semtech,sx1262"`. Upstream main has since grown async RX, duty cycle and CAD: re-diff against it to shrink the fork (ADR 0006 is the behaviour contract) |
+| 0003 sx126x binding (`lna-bypass-gpios` in `semtech,sx126x-base.yaml`); the driver is already `zephyr-new/drivers/lora/sx126x_zc/` on upstream `lora_radio` (ADR 0013) | module driver | `sx126x_zc` moves with the other `zephyr-new` drivers; `lna-bypass-gpios` moves to a module binding `zephcore,sx126x.yaml` (`include: semtech,sx126x-base.yaml`), the 10 boards using it add `compatible = "zephcore,sx1262", "semtech,sx1262"`. Thinning: propose ADR 0013's exit list to upstream `lora_radio` (ADR 0006 is the behaviour contract) |
 | 0004 sx127x 62.5 kHz + `loramac-node/0001` | upstream 0004; fork `loramac-node` | the one forked *module* that is justified: a Semtech-vendored table with no hook |
-| 0005, 0006, 0008, 0009, 0010, 0019 | fork `zephyr` as the interim carrier, then upstream | `west.yml` `zephyr` → fork branch = upstream pin + `git am patches/zephyr/*` (ADR 0012 already allows a fork pin); deletes `cmake/zephyr_patches.cmake`. Keep a "fork budget": patches still on the branch, target 0 |
+| 0005, 0006, 0008, 0009, 0010, 0019 | fork `zephyr` as the interim carrier, then upstream | `west.yml` `zephyr` → fork branch = upstream pin + `git am patches/zephyr/*` (needs an ADR; superseded ADR 0012 is the precedent); deletes `cmake/zephyr_patches.cmake`. Keep a "fork budget": patches still on the branch, target 0 |
 
 Risk (M): upstream now ships `drivers/lora/native/lr11xx` (`LORA_LR11XX_NATIVE`, `semtech,lr1121`).
 ZephCore's `LORA_LR11XX` / `semtech,lr1110` do not clash today; gate ours on
@@ -182,9 +182,9 @@ validation; the modules cache key adds `zephcore/zephyr/module.yml`.
 
 **Phase 1 — patches out of configure time**
 - [ ] M — Module drivers: lr11xx, lr20xx, native-linux spi/gpio, fake entropy and headers under `drivers/` + `include/`; `module.yml build: cmake/kconfig`; delete `zephyr_new_files.cmake`, patches 0001/0007. Depends: Phase 0 module.yml.
-- [ ] M — Fork branch for `zephyr`: `git am` the remaining patches, point `west.yml` at it (ADR 0012 mechanism); delete `zephyr_patches.cmake` and both `include()` sites. Fork `loramac-node` for the sx1276 patch. **Checkpoint 1** (binary identical).
+- [ ] M — Fork branch for `zephyr`: `git am` the remaining patches, point `west.yml` at it (new ADR, on the superseded ADR 0012 model); delete `zephyr_patches.cmake` and both `include()` sites. Fork `loramac-node` for the sx1276 patch. **Checkpoint 1** (binary identical).
 - [ ] M — Upstream 0004, 0009, 0010, 0019 (audit #5) and 0005's config half. Shrinks the fork branch each bump.
-- [ ] L — sx126x as module driver: `LORA_MODULE_BACKEND_ZEPHCORE` choice entry, `zephcore,sx126x` binding, dual compat on the FEM boards; remove 0003 from the fork. Risk H (radio timing byte-compat: host tests + bench, ADR 0006).
+- [ ] L — sx126x as module driver: `sx126x_zc` (already local, ADR 0013) moves into the module, `zephcore,sx126x` binding, dual compat on the FEM boards; remove 0003. Risk M (bench, ADR 0006).
 
 **Phase 2 — Zephyr-native configuration**
 - [ ] M — Snippets for roles, opt-ins, debug, variants, linux presets; `board_manifest.py matrix` emits the new row schema; `build.sh` consumes `-S`. Keep the CMake chain alive in parallel until **Checkpoint 2a** shows identical `.config`.
